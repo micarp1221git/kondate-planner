@@ -101,8 +101,10 @@ details[open]>.group-summary::before{transform:rotate(90deg)}
 .status-bar small{display:block;font-size:.72rem;color:var(--text-light);margin-top:2px;font-weight:400}
 
 /* ── Day cards ── */
+.days-1 .day2,.days-1 .day3,.days-2 .day3{display:none}
 .day-cards{display:grid;gap:16px}
-@media(min-width:700px){.day-cards{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:700px){.days-1 .day2,.days-1 .day3,.days-2 .day3{display:none}
+.day-cards{grid-template-columns:repeat(3,1fr)}}
 .day-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;animation:fadeUp .4s ease both}
 .day-card:nth-child(2){animation-delay:.1s}
 .day-card:nth-child(3){animation-delay:.2s}
@@ -481,6 +483,11 @@ body.has-ad .panel{bottom:calc(var(--ad-h,0px) + env(safe-area-inset-bottom,0px)
       <option value="1">1品</option>
       <option value="2">2品</option>
       <option value="3" selected>3品</option>
+    </select>
+      <label for="day-sel">🗓️ 日数</label><select id="day-sel" onchange="onDayCountChange(this.value)">
+      <option value="1">1日分</option>
+      <option value="2">2日分</option>
+      <option value="3" selected>3日分</option>
     </select></div>
   </div>
 </header>
@@ -699,6 +706,16 @@ function onDishCountChange(v){
   const n=parseInt(v,10);
   st.dishCount=(n===1||n===2)?n:3;
   localStorage.setItem('kondate-dishcount',String(st.dishCount));
+  if(lastRender)lastRender();
+}
+
+// 日数（2026-11-29 みかさん「1日分、2日分、3日分も選べるようにしたい」）
+//   献立の組み立ては3日分のまま。出すのを最初のN日ぶんにし、出ない日へ繰り越す「多めに」は言わない
+function getDayCount(){return st.dayCount===1||st.dayCount===2?st.dayCount:3;}
+function onDayCountChange(v){
+  const n=parseInt(v,10);
+  st.dayCount=(n===1||n===2)?n:3;
+  localStorage.setItem('kondate-daycount',String(st.dayCount));
   if(lastRender)lastRender();
 }
 
@@ -1844,19 +1861,21 @@ function renderThreeDayResults(plan){
   const d2SoupCont=!!(plan.day2.soupNote&&plan.day2.soupNote.includes('続き'));
   // 品数: HS(n)=n日目の副菜を出さない／HP(n)=汁物を出さない／one=1品（2日目は繰り越しだけ・3日目に新しいメイン）
   const dc=getDishCount(), one=dc===1;
+  const N=getDayCount();            // 出す日数
+  const showsNew=one?N===3:N>=2;   // 2つ目のメインが画面に出るか（見出しのジャンル表示用）
   const HS=n=>one||(dc===2&&n===2), HP=n=>dc<3;
   const V1=[plan.day1.main,HS(1)?null:plan.day1.side,HP(1)?null:plan.day1.soup].filter(Boolean);
   const V2=[plan.day2.carryoverFrom,one?null:plan.day2.newMain,HS(2)?null:plan.day2.side,HP(2)?null:plan.day2.soup].filter(Boolean);
   const V3=[one?plan.day2.newMain:plan.day3.carryoverFrom,HS(3)?null:plan.day3.side,HP(3)?null:plan.day3.soup].filter(Boolean);
-  const wf1Items=[{id:plan.day1.main.id,name:plan.day1.main.name,type:'main',co:true},(HS(1)?null:{id:plan.day1.side.id,name:plan.day1.side.name,type:'side'}),(HP(1)?null:{id:plan.day1.soup.id,name:plan.day1.soup.name,type:'soup',co:d2SoupCont&&plan.day2.soup.id===plan.day1.soup.id})].filter(Boolean);
+  const wf1Items=[{id:plan.day1.main.id,name:plan.day1.main.name,type:'main',co:N>=2},(HS(1)?null:{id:plan.day1.side.id,name:plan.day1.side.name,type:'side'}),(HP(1)?null:{id:plan.day1.soup.id,name:plan.day1.soup.name,type:'soup',co:N>=2&&d2SoupCont&&plan.day2.soup.id===plan.day1.soup.id})].filter(Boolean);
   const d2SoupType=d2SoupCont?'carryover':'soup';
-  const wf2Items=[{id:null,name:plan.day2.carryover.n,type:'carryover'},(one?null:{id:plan.day2.newMain.id,name:plan.day2.newMain.name,type:'main',co:true}),(HS(2)?null:{id:plan.day2.side.id,name:plan.day2.side.name,type:'side'}),(HP(2)?null:{id:plan.day2.soup.id,name:plan.day2.soup.name,type:d2SoupType})].filter(Boolean);
+  const wf2Items=[{id:null,name:plan.day2.carryover.n,type:'carryover'},(one?null:{id:plan.day2.newMain.id,name:plan.day2.newMain.name,type:'main',co:N===3}),(HS(2)?null:{id:plan.day2.side.id,name:plan.day2.side.name,type:'side'}),(HP(2)?null:{id:plan.day2.soup.id,name:plan.day2.soup.name,type:d2SoupType})].filter(Boolean);
   const wf3Items=[(one?{id:plan.day2.newMain.id,name:plan.day2.newMain.name,type:'main'}:{id:null,name:plan.day3.carryover.n,type:'carryover'}),(HS(3)?null:{id:plan.day3.side.id,name:plan.day3.side.name,type:'side'}),(HP(3)?null:{id:plan.day3.soup.id,name:plan.day3.soup.name,type:'soup'})].filter(Boolean);
 
   // 「あと1つ足りない」メインを選んで3日分にした場合、買い足すものを最初に出す
   const buyMiss=missingIngredients(plan.day1.main);
   // 3日ぶんまとめて、カルシウム・鉄・亜鉛が何日ぶん入っているかを見る（みかさん2026-08-19）
-  const days3=[V1,V2.filter(x=>x!==plan.day2.carryoverFrom),V3.filter(x=>x!==plan.day3.carryoverFrom)];
+  const days3=[V1,V2.filter(x=>x!==plan.day2.carryoverFrom),V3.filter(x=>x!==plan.day3.carryoverFrom)].slice(0,N);
   const micro={};
   [['ca','カルシウム'],['fe','鉄'],['zn','亜鉛']].forEach(([k,label])=>{
     const src=new Set(); let days=0;
@@ -1868,32 +1887,32 @@ function renderThreeDayResults(plan){
   });
   // 代用しているものは3日ぶんまとめて出す（レシピ本文は元の食材名のままなので必ず知らせる）
   const subAll=[];
-  [...V1,...V2,...V3]
+  [...V1,...(N>=2?V2:[]),...(N>=3?V3:[])]
     .filter(Boolean).forEach(x=>substitutions(x).forEach(v=>{
       if(!subAll.some(y=>y.from===v.from))subAll.push(v);
     }));
   el.innerHTML=`
     <div class="results-header">
-      <h2>🍽️ 3日分の献立｜${plan.genreLabel}</h2>
-      <p>メインを繰り越して明日の1品へ。${dc===3?'3品あるのにラクできる。':''}</p>
+      <h2>🍽️ ${N}日分の献立｜${showsNew?plan.genreLabel:plan.day1.main.genre}</h2>
+      <p>${N>=2?'メインを繰り越して明日の1品へ。':''}${dc===3&&N>=2?'3品あるのにラクできる。':''}</p>
       ${buyMiss.length?`<p class="buy-note">🛒 買い足し：${buyMiss.join('・')}</p>`:''}
       ${subAll.length?`<p class="sub-note">🔄 ${subAll.map(x=>x.from+'→'+x.to).join('・')} で代用します<small>${[...new Set(subAll.map(x=>x.why))].join(' / ')}</small></p>`:''}
       <div class="micro-row">${[micro.ca,micro.fe,micro.zn].map(m=>
-        `<span class="micro ${m.days>=2?'good':m.days===1?'some':'none'}">${m.label} ${m.days>=2?'◎':m.days===1?'○':'△'}</span>`).join('')}
+        `<span class="micro ${m.days>=Math.min(2,N)?'good':m.days===1?'some':'none'}">${m.label} ${m.days>=Math.min(2,N)?'◎':m.days===1?'○':'△'}</span>`).join('')}
       </div>
       <details class="micro-more">
         <summary>▾ 栄養バランスの中身を見る</summary>
         <div class="micro-detail">
-          ${[micro.ca,micro.fe,micro.zn].map(m=>`<div><b>${m.label} ${m.days>=2?'◎':m.days===1?'○':'△'}</b>${m.src.length?'　'+m.src.join('・'):'　（3日ぶんで見当たりませんでした）'}</div>`).join('')}
-          <div style="margin-top:5px">3日ぶんの目安です（材料名から自動で見ています）。</div>
+          ${[micro.ca,micro.fe,micro.zn].map(m=>`<div><b>${m.label} ${m.days>=Math.min(2,N)?'◎':m.days===1?'○':'△'}</b>${m.src.length?'　'+m.src.join('・'):'　（'+N+'日ぶんで見当たりませんでした）'}</div>`).join('')}
+          <div style="margin-top:5px">${N}日ぶんの目安です（材料名から自動で見ています）。</div>
           ${[micro.ca,micro.fe,micro.zn].some(m=>m.days===0)?`<p class="micro-hint">🥛 ${[micro.ca,micro.fe,micro.zn].filter(m=>m.days===0).map(m=>
             m.label+'を補うなら'+(m.label==='カルシウム'?'：牛乳・チーズ・豆腐・小松菜・しらす':m.label==='鉄'?'：ほうれん草・小松菜・納豆・あさり・牛こま':'：たまご・納豆・チーズ・牛こま・えび')).join(' / ')}</p>`:''}
         </div>
       </details>
     </div>
-    <div class="day-cards">
+    <div class="day-cards days-${N}">
       <div class="day-card day1">
-        <div class="day-label">🔪 Day1<small>仕込み・多めに作る</small>
+        <div class="day-label">🔪 Day1<small>${N>=2?'仕込み・多めに作る':'きょうの献立'}</small>
           <div class="reroll-lead">🔁 別のものに替える</div>
           <div class="reroll-row">
             <button class="reroll-btn" onclick="rerollDay(1)">🎲 メイン</button>
@@ -1903,14 +1922,14 @@ function renderThreeDayResults(plan){
         <div class="day-body">
           ${combinedHtml(wf1Items)}
           <div class="dish-extras">
-            ${dishExtraHtml('主菜',plan.day1.main,(plan.day1.main.serve?'<div class="menu-note">🍽️ '+plan.day1.main.serve+'</div>':'')+'<div class="menu-note">多めに作って明日へ繰り越し</div>'+`<div class="toriwake">👧 ${plan.day1.main.toriwake.kodomo}　👨 ${plan.day1.main.toriwake.otona}</div>`)}
+            ${dishExtraHtml('主菜',plan.day1.main,(plan.day1.main.serve?'<div class="menu-note">🍽️ '+plan.day1.main.serve+'</div>':'')+(N>=2?'<div class="menu-note">多めに作って明日へ繰り越し</div>':'')+`<div class="toriwake">👧 ${plan.day1.main.toriwake.kodomo}　👨 ${plan.day1.main.toriwake.otona}</div>`)}
             ${HS(1)?'':dishExtraHtml('副菜',plan.day1.side)}
-            ${HP(1)?'':dishExtraHtml('汁物',plan.day1.soup,plan.day1.soup.batch?'<div class="menu-note">（明日の分も多めに）</div>':'')}
+            ${HP(1)?'':dishExtraHtml('汁物',plan.day1.soup,plan.day1.soup.batch&&N>=2?'<div class="menu-note">（明日の分も多めに）</div>':'')}
           </div>
           ${nutriBadge(V1,true)}
         </div>
       </div>
-      <div class="carryover-flow">${plan.day1.main.name} → ${plan.day2.carryover.n}</div>
+      ${N>=2?`<div class="carryover-flow">${plan.day1.main.name} → ${plan.day2.carryover.n}</div>`:''}
       <div class="day-card day2">
         <div class="day-label">🍳 Day2<small>${one?'繰り越し・ラクする日':'繰り越し＋もうひと品'}</small>
           ${one?'':'<div class="reroll-lead">🔁 別のものに替える</div>'}
@@ -1923,14 +1942,14 @@ function renderThreeDayResults(plan){
           ${combinedHtml(wf2Items)}
           <div class="dish-extras">
             ${carryoverExtraHtml(plan.day2.carryover,plan.day2.carryoverFrom)}
-            ${one?'':dishExtraHtml('新作',plan.day2.newMain,(plan.day2.newMain.serve?'<div class="menu-note">🍽️ '+plan.day2.newMain.serve+'</div>':'')+'<div class="menu-note">多めに作って明日へ繰り越し</div>'+`<div class="toriwake">👧 ${plan.day2.newMain.toriwake.kodomo}　👨 ${plan.day2.newMain.toriwake.otona}</div>`)}
+            ${one?'':dishExtraHtml('新作',plan.day2.newMain,(plan.day2.newMain.serve?'<div class="menu-note">🍽️ '+plan.day2.newMain.serve+'</div>':'')+(N===3?'<div class="menu-note">多めに作って明日へ繰り越し</div>':'')+`<div class="toriwake">👧 ${plan.day2.newMain.toriwake.kodomo}　👨 ${plan.day2.newMain.toriwake.otona}</div>`)}
             ${HS(2)?'':dishExtraHtml('副菜',plan.day2.side,!plan.day2.side.makeahead?'<div class="menu-note">作りたて感プラス</div>':'')}
             ${HP(2)?'':dishExtraHtml('汁物',plan.day2.soup,plan.day2.soupNote?`<div class="menu-note">${plan.day2.soupNote}</div>`:'')}
           </div>
           ${nutriBadge(V2,true)}
         </div>
       </div>
-      ${one?'':`<div class="carryover-flow">${plan.day2.newMain.name} → ${plan.day3.carryover.n}</div>`}
+      ${one||N<3?'':`<div class="carryover-flow">${plan.day2.newMain.name} → ${plan.day3.carryover.n}</div>`}
       <div class="day-card day3">
         <div class="day-label">✨ Day3<small>${one?'新しいメイン':'繰り越し・ラクする日'}</small>
           <!-- ⚠️Day3は前日からの繰り越しの日で、この日だけの主菜が無い。
@@ -2291,6 +2310,10 @@ function init(){
   st.dishCount=(savedD===1||savedD===2)?savedD:3;
   const dsel=document.getElementById('dish-sel');
   if(dsel)dsel.value=String(st.dishCount);
+  const savedY=parseInt(localStorage.getItem('kondate-daycount')||'3',10);
+  st.dayCount=(savedY===1||savedY===2)?savedY:3;
+  const ysel=document.getElementById('day-sel');
+  if(ysel)ysel.value=String(st.dayCount);
   renderSeasonings();
   renderIngredients();
   renderMainPick();
@@ -2499,7 +2522,7 @@ function stepScreenIng(body,foot){
 
 /* ---- STEP 2 / メイン ---- */
 function stepScreenMain(body,foot){
-  body.appendChild(stepLead('作りたいメインを1つ選んでください。','これを1日目にして、3日分を組み立てます。'));
+  body.appendChild(stepLead('作りたいメインを1つ選んでください。',getDayCount()===1?'きょうの献立を組み立てます。':'これを1日目にして、'+getDayCount()+'日分を組み立てます。'));
   const search=document.createElement('div');
   search.className='step-search';
   search.innerHTML='<label>🔍 これも候補に入れて出し直す</label>'
