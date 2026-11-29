@@ -2388,7 +2388,7 @@ async function setupDailyReminder(){
     await LN.schedule({ notifications: [{
       id: 2,
       title: '今日の夕飯、まだ決まってない？ 🍚',
-      body: '押すだけで献立と手順。買い物に行く前に、まるっと決めちゃおう',
+      body: '押すだけでレシピと手順。買い物に行く前に、まるっと決めちゃおう',
       schedule: { on: { hour: 16, minute: 0 }, allowWhileIdle: true }
     }] });
   }catch(e){ console.log('daily reminder skipped:', e); }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# 献立まるっとプランナー iOS v2.0.1(build28・品数と日数えらび・言葉の入れ替え) を、AdMobバナー広告（本番ID）込みでビルド→App Store Connectへアップロードする（2026-10-08・AdMobを mail@ のアカウントへ切り替え）
+# 献立まるっとプランナー iOS v2.0.1(build29・品数と日数えらび・言葉の入れ替え) を、AdMobバナー広告（本番ID）込みでビルド→App Store Connectへアップロードする（2026-10-08・AdMobを mail@ のアカウントへ切り替え）
 # 打つのはこれ1本:  bash ~/git/kondate-planner/native/release_v2.0.sh
 # 中身: バージョン上げ → www同期 → cap sync → 署名ありアーカイブ → export+upload（APIキー方式・README「TestFlightアップロード」と同じ）
 set -e
@@ -9,7 +9,7 @@ KEYDIR="$HOME/.appstoreconnect/private_keys"; KEY="$(ls "$KEYDIR"/AuthKey_*.p8 |
 ISS="$(grep -o 'authenticationKeyIssuerID [0-9a-f-]*' README.md | head -1 | awk '{print $2}')"
 [ -f "$KEY" ] && [ -n "$ISS" ] || { echo "❌ 鍵かIssuerIDが見つからない"; exit 1; }
 LOG="$HOME/.mika-bin-logs/献立v2.0.1_ビルドログ.txt"; : > "$LOG"
-/usr/bin/sed -i "" "s/CURRENT_PROJECT_VERSION = 27;/CURRENT_PROJECT_VERSION = 28;/g" ios/App/App.xcodeproj/project.pbxproj
+/usr/bin/sed -i "" "s/CURRENT_PROJECT_VERSION = 28;/CURRENT_PROJECT_VERSION = 29;/g" ios/App/App.xcodeproj/project.pbxproj
 echo "① バージョン: $(grep -m1 MARKETING_VERSION ios/App/App.xcodeproj/project.pbxproj) / $(grep -m1 CURRENT_PROJECT_VERSION ios/App/App.xcodeproj/project.pbxproj)"
 ./copy-www.sh >>"$LOG" 2>&1; echo "② www同期: 本番バナーID=$(grep -c 7549159783 www/index.html) / admobプラグイン=$(grep -c admob package.json)"
 npx cap sync ios >>"$LOG" 2>&1; echo "③ cap sync OK"
