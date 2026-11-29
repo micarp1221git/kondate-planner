@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>3品が、カンタンにつくれる。| 献立まるっとプランナー</title>
+<title>作る手順で、料理はラクになる。| 料理がうまくなる献立アプリ</title>
 <!-- PWA -->
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#C85A35">
@@ -465,11 +465,11 @@ body.has-ad .panel{bottom:calc(var(--ad-h,0px) + env(safe-area-inset-bottom,0px)
 <button id="help-fab" onclick="showFirstTimeGuide()" title="使い方を見る" aria-label="使い方を見る">？</button>
 <header class="hero">
   <div class="container">
-    <h1>3品が、<br>カンタンにつくれる。</h1>
-    <p class="tagline">押すだけで、3日分の献立。</p>
+    <h1>作る手順で、<br>料理はラクになる。</h1>
+    <p class="tagline">レシピから手順までまるっとおまかせ</p>
     <div class="features">
       <span class="feature">🔪 メインを繰り越して明日の1品へ</span>
-      <span class="feature">🍳 3品あるのにラクできる</span>
+      <span class="feature">🍳 品数がふえても大丈夫</span>
       <span class="feature">🧭 段取りも組んでくれる</span>
     </div>
     <div class="servings-row"><label for="servings-sel">🍽️ つくる量</label><select id="servings-sel" onchange="onServingsChange(this.value)">
@@ -609,7 +609,7 @@ body.has-ad .panel{bottom:calc(var(--ad-h,0px) + env(safe-area-inset-bottom,0px)
   </button>
 </main>
 <footer class="footer">
-  <p>手持ちの食材と調味料から、献立を組み立てます。まるっと3日分でも、今日の1食だけでも。</p>
+  <p>手持ちの食材と調味料から、献立を組み立てます。1品だけでも、3日分まとめてでも。</p>
 </footer>
 <script>
 let D = {};
@@ -712,10 +712,17 @@ function onDishCountChange(v){
 // 日数（2026-11-29 みかさん「1日分、2日分、3日分も選べるようにしたい」）
 //   献立の組み立ては3日分のまま。出すのを最初のN日ぶんにし、出ない日へ繰り越す「多めに」は言わない
 function getDayCount(){return st.dayCount===1||st.dayCount===2?st.dayCount:3;}
+function dayBtnText(){const n=getDayCount();return n===1?'きょうの献立をつくる':n+'日分の献立をつくる';}
+function setDayBtn(){
+  const b=document.getElementById('generate-btn'), sm=document.getElementById('single-mode');
+  if(!b||st.requestedId||(sm&&sm.checked))return;
+  b.querySelector('.btn-text').textContent=dayBtnText();
+}
 function onDayCountChange(v){
   const n=parseInt(v,10);
   st.dayCount=(n===1||n===2)?n:3;
   localStorage.setItem('kondate-daycount',String(st.dayCount));
+  setDayBtn();
   if(lastRender)lastRender();
 }
 
@@ -1345,7 +1352,7 @@ function onOptionChange(){
   const btn=document.getElementById('generate-btn');
   const singleMode=document.getElementById('single-mode').checked;
   if(st.requestedId){saveOpts();return;} // メニュー指定中はボタン文言を維持
-  const t=singleMode?'今日の1品を出す':'3日分の献立をつくる';
+  const t=singleMode?'今日の1品を出す':dayBtnText();
   btn.querySelector('.btn-text').textContent=t;
 
   saveOpts();
@@ -2131,7 +2138,7 @@ function renderFlowStep(){
   if(flow.main)picked.push(`<span class="picked-chip">主菜：${flow.main.name}</span>`);
   if(flow.side)picked.push(`<span class="picked-chip">副菜：${flow.side.name}</span>`);
   const title=flow.step===1?'初日のメインを選ぶ':flow.step===2?'副菜を選ぶ':'汁物を選ぶ';
-  const desc=flow.step===1?'これを1日目にして、3日分を組み立てます'
+  const desc=flow.step===1?(getDayCount()===1?'きょうの献立を組み立てます':'これを1日目にして、'+getDayCount()+'日分を組み立てます')
     :flow.step===2?'メインに合う副菜をタップ':'最後に汁物を選んで完成';
   el.innerHTML=`
     <div class="results-header"><h2>🧭 ${title}</h2><p>${desc}</p></div>
@@ -2149,7 +2156,7 @@ function renderFlowStep(){
           ${miss.length?`<div class="cand-miss">🛒 ${miss.join('・')} があれば作れます</div>`:''}
         </button>`;}).join('')}
     </div>
-    ${flow.step===1?'<button class="regen-btn omakase" onclick="generate()">🎲 決められない。おまかせで3日分つくる</button>':''}
+    ${flow.step===1?'<button class="regen-btn omakase" onclick="generate()">🎲 決められない。おまかせで'+(getDayCount()===1?'つくる':getDayCount()+'日分つくる')+'</button>':''}
     <button class="regen-btn" onclick="reshuffleFlow()">🔄 別の候補を見る</button>
     ${flow.step===2?'<button class="regen-btn" style="border-color:#7a9a5b;color:#5f7a45" onclick="finishFlowHere()">✅ 主菜だけで作る（1品）</button>':''}
     ${flow.step===3?'<button class="regen-btn" style="border-color:#7a9a5b;color:#5f7a45" onclick="finishFlowHere()">✅ 汁物なし、この2品で作る</button>':''}
@@ -2265,7 +2272,7 @@ function showFirstTimeGuide(){
   }
   function step3(){
     document.querySelectorAll('.guide-spotlighted').forEach(x=>x.classList.remove('guide-spotlighted','guide-highlight'));
-    label.innerHTML='<b>3/3</b> このボタンを押すと3日分できます';
+    label.innerHTML='<b>3/3</b> このボタンを押すと'+(getDayCount()===1?'きょうの献立が':getDayCount()+'日分')+'できます';
     act.textContent='とじる';
     act.onclick=()=>bar.remove();
     const btn=document.getElementById('generate-btn');
@@ -2314,6 +2321,7 @@ function init(){
   st.dayCount=(savedY===1||savedY===2)?savedY:3;
   const ysel=document.getElementById('day-sel');
   if(ysel)ysel.value=String(st.dayCount);
+  setDayBtn();
   renderSeasonings();
   renderIngredients();
   renderMainPick();
@@ -2380,7 +2388,7 @@ async function setupDailyReminder(){
     await LN.schedule({ notifications: [{
       id: 2,
       title: '今日の夕飯、まだ決まってない？ 🍚',
-      body: '押すだけで3日分。買い物に行く前に、まるっと決めちゃおう',
+      body: '押すだけで献立と手順。買い物に行く前に、まるっと決めちゃおう',
       schedule: { on: { hour: 16, minute: 0 }, allowWhileIdle: true }
     }] });
   }catch(e){ console.log('daily reminder skipped:', e); }
